@@ -32,7 +32,7 @@ function loadFile(file) {
   if (!file || loading[file]) return;
   loading[file] = true;
   const sc = document.createElement('script');
-  sc.src = BASE_URL + file + '?v=23d58853'; // a new build number per release, so browsers don't reuse an old copy
+  sc.src = BASE_URL + file + '?v=bdb8f092'; // a new build number per release, so browsers don't reuse an old copy
   sc.async = true;
   document.head.appendChild(sc);
 }
@@ -470,7 +470,12 @@ class KlSection extends HTMLElement {
     const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
     if (this.styled !== this.key) { styles(root, this.key); this.styled = this.key; }
     loadFont();
-    if (this.part) { this.renderShell(root, lang, this.part); return; }
+    if (this.part) {
+      this.renderShell(root, lang, this.part);
+      // the footer's editor minimum height (704px) left ~270px of empty space under the copyright line
+      if (this.part === 'footer') this.fitHost();
+      return;
+    }
     const names = this.names;
     const known = names.filter((n) => data.html[lang][n]);
     root.querySelectorAll(':scope > :not(style)').forEach((n) => n.remove());
@@ -742,7 +747,7 @@ class KlSection extends HTMLElement {
     i.hidden = !t;
   }
 
-  // Page elements: the editor's minimum height was set for longer content (and differs per language and
+  // Page elements and the footer: the editor's minimum height was set for longer content (and differs per language and
   // screen width), which left an empty gap above the footer. Let the element take its content's height,
   // unless other visible Wix elements share its section (they would show through, as in the footer).
   fitHost() {
