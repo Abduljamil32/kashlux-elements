@@ -32,7 +32,7 @@ function loadFile(file) {
   if (!file || loading[file]) return;
   loading[file] = true;
   const sc = document.createElement('script');
-  sc.src = BASE_URL + file + '?v=bdb8f092'; // a new build number per release, so browsers don't reuse an old copy
+  sc.src = BASE_URL + file + '?v=2c96f8f8'; // a new build number per release, so browsers don't reuse an old copy
   sc.async = true;
   document.head.appendChild(sc);
 }
@@ -80,6 +80,8 @@ const BASE_CSS = ':host{display:block;width:100%;font-family:"Manrope",system-ui
   '.hero-grid{min-height:clamp(560px,calc(100svh - 80px),820px)!important}' +
   // closed slide-in panels (project details) must not widen the Wix page
   '.case:not(.open){display:none}' +
+  // sticky parts leave room for the demo's fixed header; the Wix header scrolls away, so stick near the top
+  '.svnav{top:12px!important}.est,.dl-res,.gc-prev,.toc,.side{top:24px!important}' +
   // quicker fade-in for content further down the page
   '.rv{transition-duration:.5s}';
 
