@@ -32,7 +32,7 @@ function loadFile(file) {
   if (!file || loading[file]) return;
   loading[file] = true;
   const sc = document.createElement('script');
-  sc.src = BASE_URL + file + '?v=e151a596'; // a new build number per release, so browsers don't reuse an old copy
+  sc.src = BASE_URL + file + '?v=92243d07'; // a new build number per release, so browsers don't reuse an old copy
   sc.async = true;
   document.head.appendChild(sc);
 }
@@ -422,8 +422,148 @@ function runPageScript(code, root, body, name) {
   }
 }
 
+// --- Chat panel (header only): "AI" tab asks backend/chat.web.js through masterPage.js, "Operator" tab opens the Wix chat ---
+// The element sends   kl-chat {id, messages, lang, page}   and masterPage.js answers by setting the "chat" attribute
+// to {id, ok, reply, products}. kl-operator asks masterPage.js to open the Wix chat (live replies from the Wix Inbox).
+const CHAT_T = {
+  ru: { open: 'Чат', ai: 'AI-помощник', op: 'Оператор', hi: 'Здравствуйте! Я AI-помощник Kashlux. Спросите о товарах, доставке, гарантии или шоурумах.', ph: 'Напишите сообщение…', send: 'Отправить', typing: 'Печатает…', note: 'Отвечает ИИ и может ошибаться. Уточняйте важное у консультанта.', opText: 'Консультанты отвечают Пн–Сб, 09:00–18:00.', site: 'Написать в чат на сайте', tg: 'Telegram', call: 'Позвонить', close: 'Закрыть', err: 'Не удалось получить ответ. Позвоните нам: +998 95 146 16 16.', clear: 'Новый диалог' },
+  uz: { open: 'Chat', ai: 'AI-yordamchi', op: 'Operator', hi: 'Assalomu alaykum! Men Kashluxning AI-yordamchisiman. Mahsulotlar, yetkazib berish, kafolat yoki shourumlar haqida soʻrang.', ph: 'Xabar yozing…', send: 'Yuborish', typing: 'Yozmoqda…', note: 'Javobni sunʼiy intellekt beradi va xato qilishi mumkin. Muhim narsalarni maslahatchidan aniqlang.', opText: 'Maslahatchilar Du–Sh, 09:00–18:00 javob beradi.', site: 'Saytdagi chatga yozish', tg: 'Telegram', call: 'Qoʻngʻiroq qilish', close: 'Yopish', err: 'Javob olinmadi. Bizga qoʻngʻiroq qiling: +998 95 146 16 16.', clear: 'Yangi suhbat' },
+  en: { open: 'Chat', ai: 'AI assistant', op: 'Operator', hi: 'Hi! I’m the Kashlux AI assistant. Ask about products, delivery, warranty or showrooms.', ph: 'Type a message…', send: 'Send', typing: 'Typing…', note: 'Answers come from AI and may contain mistakes. Check important details with a consultant.', opText: 'Our consultants reply Mon–Sat, 09:00–18:00.', site: 'Write in the site chat', tg: 'Telegram', call: 'Call', close: 'Close', err: 'Couldn’t get an answer. Call us: +998 95 146 16 16.', clear: 'New chat' },
+};
+const CHAT_CSS = `:host{all:initial}*{box-sizing:border-box;font-family:Manrope,system-ui,sans-serif}
+.fab{position:fixed;right:20px;bottom:20px;z-index:2147483000;display:flex;align-items:center;gap:8px;height:52px;padding:0 20px 0 16px;border:0;border-radius:26px;background:#211E36;color:#fff;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 10px 28px -10px rgba(33,30,54,.6);transition:transform .2s}
+.fab:hover{transform:translateY(-2px)}.fab svg{width:22px;height:22px;color:#E08F45}.fab .dot{width:8px;height:8px;border-radius:50%;background:#3ccf7a;margin-left:2px}
+.pan{position:fixed;right:20px;bottom:84px;z-index:2147483001;width:380px;height:min(600px,calc(100vh - 110px));display:flex;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 24px 60px -20px rgba(33,30,54,.55);overflow:hidden;opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .2s,transform .2s}
+.pan.open{opacity:1;transform:none;pointer-events:auto}
+.top{background:#211E36;color:#fff;padding:14px 14px 0}.row{display:flex;align-items:center;gap:10px}.logo{width:34px;height:34px;border-radius:50%;background:#E08F45;display:grid;place-items:center;font-weight:800;color:#211E36}.ttl{flex:1;font-weight:700;font-size:15px}.ttl small{display:block;font-weight:500;font-size:12px;color:rgba(255,255,255,.65)}
+.x,.new{background:none;border:0;color:rgba(255,255,255,.75);cursor:pointer;font-size:12px;padding:6px}.x{font-size:22px;line-height:1}.x:hover,.new:hover{color:#fff}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:12px}.tabs button{border:0;background:none;color:rgba(255,255,255,.7);font-size:14px;font-weight:700;padding:10px 4px 12px;cursor:pointer;border-bottom:3px solid transparent}.tabs button.on{color:#fff;border-color:#E08F45}
+.body{flex:1;overflow:auto;padding:16px;background:#F6F6F5;display:flex;flex-direction:column;gap:10px}
+.m{max-width:86%;padding:10px 13px;border-radius:12px;font-size:14px;line-height:1.45;color:#211E36;background:#fff;box-shadow:0 1px 2px rgba(33,30,54,.08);white-space:normal;overflow-wrap:anywhere}.m a{color:#C9752C}
+.m.u{align-self:flex-end;background:#211E36;color:#fff}.m.typ{color:#6E6B7B;font-style:italic}
+.prods{display:flex;flex-direction:column;gap:6px;max-width:86%}.prods a{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:10px;background:#fff;border:1px solid rgba(33,30,54,.12);color:#211E36;text-decoration:none;font-size:13px}.prods a b{color:#C9752C;white-space:nowrap}
+.note{font-size:11px;color:#6E6B7B;padding:6px 16px;background:#F6F6F5;border-top:1px solid rgba(33,30,54,.08)}
+.form{display:flex;gap:8px;padding:10px;border-top:1px solid rgba(33,30,54,.1);background:#fff}.form textarea{flex:1;resize:none;height:42px;max-height:110px;border:1px solid rgba(33,30,54,.18);border-radius:10px;padding:10px 12px;font-size:14px;color:#211E36;outline:none}.form textarea:focus{border-color:#E08F45}
+.form button{width:42px;height:42px;border:0;border-radius:10px;background:#E08F45;color:#211E36;cursor:pointer;display:grid;place-items:center}.form button:disabled{opacity:.5;cursor:default}.form svg{width:20px;height:20px}
+.op{flex:1;padding:22px 18px;display:flex;flex-direction:column;gap:10px;background:#F6F6F5}.op p{margin:0 0 6px;font-size:14px;color:#211E36;line-height:1.45}
+.op a,.op button{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:10px;font-size:15px;font-weight:700;text-decoration:none;cursor:pointer;border:1px solid rgba(33,30,54,.15);background:#fff;color:#211E36}.op .pri{background:#211E36;color:#fff;border-color:#211E36}.op svg{width:20px;height:20px}
+[hidden]{display:none!important}
+@media (max-width:560px){.fab{right:14px;bottom:14px;height:48px;padding:0 16px 0 12px}.pan{right:0;left:0;bottom:0;width:auto;height:calc(100% - 60px);border-radius:16px 16px 0 0}}`;
+const CHAT_ICON = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M8 10h32v22H20l-8 7v-7H8z"/><path d="M15 19h18M15 25h11"/></svg>';
+const SEND_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg>';
+
+function chatPanel(el, lang, old) {
+  if (old) old.host.remove();
+  const t = CHAT_T[lang] || CHAT_T.ru;
+  const host = document.createElement('div');
+  host.setAttribute('data-kl-chat', '');
+  const r = host.attachShadow({ mode: 'open' });
+  r.innerHTML = `<style>${CHAT_CSS}</style>
+<button class="fab" type="button" aria-expanded="false">${CHAT_ICON}<span>${t.open}</span><i class="dot"></i></button>
+<div class="pan" role="dialog" aria-label="Kashlux chat">
+  <div class="top"><div class="row"><div class="logo">K</div><div class="ttl">Kashlux<small>${t.opText}</small></div><button class="new" type="button">${t.clear}</button><button class="x" type="button" aria-label="${t.close}">×</button></div>
+  <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="ai" class="on"><span>🤖</span>&nbsp;${t.ai}</button><button type="button" role="tab" data-tab="op"><span>👤</span>&nbsp;${t.op}</button></div></div>
+  <div class="ai-pane" style="display:contents"><div class="body" aria-live="polite"></div><div class="note">${t.note}</div>
+  <form class="form"><textarea rows="1" maxlength="1000" placeholder="${t.ph}" aria-label="${t.ph}"></textarea><button type="submit" aria-label="${t.send}">${SEND_ICON}</button></form></div>
+  <div class="op" hidden><p>${t.opText}</p>
+  <button class="pri site" type="button">${CHAT_ICON}${t.site}</button>
+  <a href="https://t.me/kashlux" target="_blank" rel="noopener"><span>✈️</span>${t.tg}</a>
+  <a href="tel:+998951461616"><span>📞</span>${t.call} · +998 95 146 16 16</a></div>
+</div>`;
+  document.body.appendChild(host);
+  const $ = (s) => r.querySelector(s);
+  const fab = $('.fab');
+  const pan = $('.pan');
+  const body = $('.body');
+  const input = $('textarea');
+  const sendBtn = $('.form button');
+  const KEY = 'kl-chat-v1';
+  let msgs = [];
+  try { msgs = JSON.parse(sessionStorage.getItem(KEY) || '[]'); } catch (e) { msgs = []; }
+  let pending = null;
+  let timer = 0;
+
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmt = (s) => esc(s)
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/(https?:\/\/[^\s<]+[^\s<.,)])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+    .replace(/(\+998[\d\s]{9,14}\d)/g, (m) => `<a href="tel:${m.replace(/\s/g, '')}">${m}</a>`)
+    .replace(/\n/g, '<br>');
+  const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(msgs.slice(-30))); } catch (e) { /* private mode */ } };
+  const bubble = (cls, html) => { const d = document.createElement('div'); d.className = 'm ' + cls; d.innerHTML = html; body.appendChild(d); return d; };
+  const products = (list) => {
+    if (!list || !list.length) return;
+    const d = document.createElement('div');
+    d.className = 'prods';
+    d.innerHTML = list.map((p) => `<a href="${esc(p.url)}">${esc(p.name)}<b>${esc(p.price)}</b></a>`).join('');
+    body.appendChild(d);
+  };
+  const paint = () => {
+    body.innerHTML = '';
+    bubble('', esc(t.hi));
+    msgs.forEach((m) => { bubble(m.role === 'user' ? 'u' : '', fmt(m.content)); products(m.products); });
+    if (pending) bubble('typ', esc(t.typing));
+    body.scrollTop = body.scrollHeight;
+    sendBtn.disabled = !!pending;
+  };
+  const finish = (reply, list) => {
+    clearTimeout(timer);
+    pending = null;
+    msgs.push({ role: 'assistant', content: reply, products: list || [] });
+    save();
+    paint();
+  };
+  const send = () => {
+    const text = input.value.trim();
+    if (!text || pending) return;
+    input.value = '';
+    msgs.push({ role: 'user', content: text });
+    save();
+    pending = 'c' + Date.now();
+    paint();
+    el.dispatchEvent(new CustomEvent('kl-chat', {
+      detail: { id: pending, lang, page: location.pathname, messages: msgs.map((m) => ({ role: m.role, content: m.content })) },
+      bubbles: true,
+      composed: true,
+    }));
+    timer = setTimeout(() => { if (pending) finish(t.err); }, 60000);
+  };
+  const open = (on) => {
+    pan.classList.toggle('open', on);
+    fab.setAttribute('aria-expanded', String(on));
+    if (on) { paint(); setTimeout(() => input.focus(), 150); }
+  };
+  fab.addEventListener('click', () => open(!pan.classList.contains('open')));
+  $('.x').addEventListener('click', () => open(false));
+  $('.new').addEventListener('click', () => { msgs = []; pending = null; clearTimeout(timer); save(); paint(); });
+  r.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
+    const ai = b.dataset.tab === 'ai';
+    r.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+    $('.ai-pane').hidden = !ai;
+    $('.ai-pane').style.display = ai ? 'contents' : 'none';
+    $('.op').hidden = ai;
+  }));
+  $('.site').addEventListener('click', () => {
+    open(false);
+    el.dispatchEvent(new CustomEvent('kl-operator', { bubbles: true, composed: true }));
+  });
+  $('.form').addEventListener('submit', (e) => { e.preventDefault(); send(); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pan.classList.contains('open')) open(false); });
+
+  return {
+    host,
+    reply(raw) {
+      let d;
+      try { d = JSON.parse(raw || '{}'); } catch (e) { return; }
+      if (!d || !pending || d.id !== pending) return;
+      finish(d.reply || t.err, d.products);
+    },
+  };
+}
+
 class KlSection extends HTMLElement {
-  static get observedAttributes() { return ['name', 'lang', 'status', 'cart', 'member']; }
+  static get observedAttributes() { return ['name', 'lang', 'status', 'cart', 'member', 'chat']; }
 
   connectedCallback() { this.render(); }
 
@@ -432,6 +572,7 @@ class KlSection extends HTMLElement {
     if (attr === 'status') this.showStatus(now);
     else if (attr === 'cart') this.showCart(now);
     else if (attr === 'member') this.showMember(now);
+    else if (attr === 'chat') { if (this.klChat) this.klChat.reply(now); }
     else this.render();
   }
 
@@ -738,6 +879,7 @@ class KlSection extends HTMLElement {
     if (ab) ab.addEventListener('click', () => this.dispatchEvent(new CustomEvent('kl-login', { bubbles: true, composed: true })));
     this.showMember(this.getAttribute('member'));
     fitLoginTitles();
+    if (!inEditorPreview()) this.klChat = chatPanel(this, lang, this.klChat);
   }
 
   // logged-in member's initial on the account button (set by masterPage.js; empty = logged out)
