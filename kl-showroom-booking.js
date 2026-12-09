@@ -97,7 +97,7 @@ class KlShowroomBooking extends HTMLElement {
     const btn = this.$('button');
     btn.disabled = st === 'sending';
     btn.textContent = st === 'sending' ? 'Отправляем…' : 'Записаться';
-    this.$('.msg').textContent = st === 'error' ? 'Не удалось отправить. Позвоните нам: +998 95 146 16 16' : '';
+    this.$('.msg').textContent = st === 'error' ? 'Не удалось отправить. Позвоните нам: +998 71 231 12 21' : '';
   }
 
   list(attr, def) {
