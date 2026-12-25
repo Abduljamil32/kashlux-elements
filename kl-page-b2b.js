@@ -32,7 +32,7 @@ function loadFile(file) {
   if (!file || loading[file]) return;
   loading[file] = true;
   const sc = document.createElement('script');
-  sc.src = BASE_URL + file + '?v=1b299729'; // a new build number per release, so browsers don't reuse an old copy
+  sc.src = BASE_URL + file + '?v=739d4cee'; // a new build number per release, so browsers don't reuse an old copy
   sc.async = true;
   document.head.appendChild(sc);
 }
@@ -288,11 +288,11 @@ const STORE_RE = {
 // description becomes a readable list of characteristics, products without a photo say so.
 const SHOP = {
   ru: { cart: 'В корзину', note: 'Товар добавится в корзину. Там вы проверите заказ и оформите доставку.', ask: 'Спросить консультанта о товаре',
-    specs: 'Характеристики', all: 'Все характеристики', less: 'Свернуть', photo: 'Фото скоро добавим', photo2: 'Консультант пришлёт фото и подробности', q: 'Вопрос о товаре' },
+    specs: 'Характеристики', all: 'Все характеристики', less: 'Свернуть', photo: 'Фото скоро добавим', photo2: 'Подробности подскажет консультант', q: 'Вопрос о товаре' },
   uz: { cart: 'Savatga qöşiş', note: 'Mahsulot savatga qöşiladi. U yerda buyurtmani tekşirib, yetkazib berişni rasmiylaştirasiz.', ask: 'Mahsulot haqida maslahatçidan söraş',
-    specs: 'Xususiyatlar', all: 'Barça xususiyatlar', less: 'Yiğiş', photo: 'Surat tez orada qöşiladi', photo2: 'Maslahatçi surat va batafsil maʼlumot yuboradi', q: 'Mahsulot haqida savol' },
+    specs: 'Xususiyatlar', all: 'Barça xususiyatlar', less: 'Yiğiş', photo: 'Surat tez orada qöşiladi', photo2: 'Batafsil maʼlumotni maslahatçi beradi', q: 'Mahsulot haqida savol' },
   en: { cart: 'Add to cart', note: 'The product goes to your cart, where you check the order and arrange delivery.', ask: 'Ask a consultant about this product',
-    specs: 'Specifications', all: 'All specifications', less: 'Show less', photo: 'Photo coming soon', photo2: 'A consultant can send photos and details', q: 'Question about a product' },
+    specs: 'Specifications', all: 'All specifications', less: 'Show less', photo: 'Photo coming soon', photo2: 'A consultant can tell you more', q: 'Question about a product' },
 };
 const SHOP_CSS = `.kl-sp{font-family:Manrope,system-ui,sans-serif;color:#211E36;margin:4px 0 0;width:100%}
 .kl-sp h4{font:800 13px/1.3 Manrope,system-ui,sans-serif;color:#C9752C;margin:18px 0 4px}.kl-sp h4:first-child{margin-top:0}
@@ -300,7 +300,7 @@ const SHOP_CSS = `.kl-sp{font-family:Manrope,system-ui,sans-serif;color:#211E36;
 .kl-sp dt{color:#6E6B7B;margin:0}.kl-sp dd{margin:0;font-weight:600;overflow-wrap:anywhere}.kl-sp .one{display:block;font-weight:600}
 .kl-sp.cut .x{display:none}
 .kl-sp button{margin-top:12px;padding:10px 0;border:0;background:none;color:#C9752C;font:700 15px Manrope,system-ui,sans-serif;cursor:pointer}
-.kl-buy{font:500 14px/1.5 Manrope,system-ui,sans-serif;color:#6E6B7B;padding:12px 2px 0}
+.kl-buy{font:500 14px/1.5 Manrope,system-ui,sans-serif;color:#5B586A;padding:12px 2px 0;position:relative;z-index:1}
 .kl-buy a{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:12px;padding:8px 14px;border:1.5px solid #211E36;border-radius:8px;color:#211E36;font-weight:700;font-size:15px;text-align:center;text-decoration:none;box-sizing:border-box}
 .kl-buy a:hover{background:#211E36;color:#fff}
 .kl-nophoto{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:24px;text-align:center;background:#ECECEB;border-radius:14px;color:#211E36;font:500 14px/1.45 Manrope,system-ui,sans-serif;pointer-events:none}
@@ -453,22 +453,27 @@ function shopPage(lang) {
       b.setAttribute('aria-label', t.cart);
     }
     const card = b.closest('.wixui-cta-container');
-    if (!card || (card.nextElementSibling && card.nextElementSibling.classList.contains('kl-buy')) || card.querySelector('.kl-buy')) return;
-    const n = document.createElement('div');
-    n.className = 'kl-buy';
-    n.textContent = t.note;
-    const a = document.createElement('a');
-    a.textContent = t.ask;
+    if (!card) return;
+    let n = card.querySelector('.kl-buy');
+    if (!n) {
+      n = document.createElement('div');
+      n.className = 'kl-buy';
+      n.textContent = t.note;
+      // the card is a grid: the note takes a row of its own under the button
+      n.style.cssText = 'grid-column:1/-1;grid-row:4;align-self:start';
+      const link = document.createElement('a');
+      link.textContent = t.ask;
+      n.appendChild(link);
+      card.appendChild(n);
+    }
+    const a = n.querySelector('a');
     const q = new URLSearchParams();
     q.set('product', (h1.textContent || '').trim().slice(0, 120));
     if (QUERY_LANG[lang]) q.set('lang', QUERY_LANG[lang]);
     const rc = new URLSearchParams(location.search).get('rc');
     if (rc) q.set('rc', rc);
-    a.href = (PREFIX[lang] || '/') + '?' + q + '#consult';
-    n.appendChild(a);
-    // the card is a grid: the note takes a row of its own under the button
-    n.style.cssText = 'grid-column:1/-1;grid-row:4;align-self:start';
-    card.appendChild(n);
+    const to = (PREFIX[lang] || '/') + '?' + q + '#consult';
+    if (a.getAttribute('href') !== to) a.setAttribute('href', to); // the name may turn Uzbek a moment later
   });
   // no photo yet
   const gal = document.querySelector('.pro-gallery-parent-container');
